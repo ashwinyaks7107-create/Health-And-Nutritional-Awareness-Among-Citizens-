@@ -169,28 +169,19 @@ document.querySelectorAll('[data-smart-tracker]').forEach((tracker) => {
     const showNutrition = (row) => {
         const select = row.querySelector('[data-food-select]');
         const option = select.selectedOptions[0];
-        const isCustom = select.value === 'custom';
-        const customFields = row.querySelector('[data-custom-food]');
-        const customName = row.querySelector('input[name="custom_food_name"]');
-        const customCategory = row.querySelector('input[name="custom_category"]');
         const referenceOutput = row.querySelector('[data-serving-reference]');
         const noteOutput = row.querySelector('[data-conversion-note]');
         const nutritionOutput = row.querySelector('[data-item-nutrition]');
+        const recipePreview = row.querySelector('[data-recipe-preview]');
         const quantity = Number(row.querySelector('[data-quantity-value]').value);
         const unit = row.querySelector('[data-quantity-unit]').value;
 
-        customFields.hidden = !isCustom;
-        customName.required = isCustom;
-        customCategory.required = isCustom;
         referenceOutput.textContent = '';
         nutritionOutput.replaceChildren();
+        if (recipePreview) recipePreview.replaceChildren();
 
-        if (isCustom) {
-            noteOutput.textContent = 'Nutrition data unavailable for foods not matched to the food database.';
-            return null;
-        }
         if (!option || !select.value) {
-            noteOutput.textContent = 'Choose a food to view its serving reference and nutrition preview.';
+            noteOutput.textContent = 'Choose a recipe to view its serving reference and nutrition preview.';
             return null;
         }
         const food = {
@@ -205,7 +196,17 @@ document.querySelectorAll('[data-smart-tracker]').forEach((tracker) => {
             quality: option.dataset.quality || ''
         };
         if (food.servingReference) {
-            referenceOutput.textContent = `Food database serving reference: ${food.servingReference}`;
+            referenceOutput.textContent = `Recipe serving reference: ${food.servingReference}`;
+        }
+        if (recipePreview) {
+            const name = document.createElement('strong');
+            name.textContent = option.textContent.trim();
+            const details = document.createElement('span');
+            details.textContent = [
+                option.dataset.category,
+                option.dataset.dietary
+            ].filter(Boolean).join(' · ');
+            recipePreview.append(name, details);
         }
         if (!Number.isFinite(quantity) || quantity <= 0) {
             noteOutput.textContent = 'Enter a quantity to preview this item.';
@@ -346,7 +347,7 @@ document.querySelectorAll('[data-smart-tracker]').forEach((tracker) => {
         }
         updateMealPreview();
     });
-    addFoodButton.addEventListener('click', () => {
+    if (addFoodButton) addFoodButton.addEventListener('click', () => {
         foodList.appendChild(rowTemplate.content.cloneNode(true));
         setupFoodSearch(foodList.lastElementChild);
         updateMealPreview();

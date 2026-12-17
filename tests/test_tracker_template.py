@@ -20,8 +20,8 @@ class CitizenTrackerTemplateTests(unittest.TestCase):
         Environment().parse(self.template)
         self.assertNotIn("tracker-meal-ideas", self.template)
         self.assertNotIn("for item in catalog_items", self.template)
-        self.assertIn("data-food-catalog", self.template)
-        self.assertIn("data-catalog-results", self.template)
+        self.assertNotIn("data-food-catalog", self.template)
+        self.assertNotIn("data-catalog-results", self.template)
         self.assertIn('value="recipe:{{ recipe.recipe_id }}"', self.template)
 
     def test_tracker_section_anchors_follow_the_requested_order(self):

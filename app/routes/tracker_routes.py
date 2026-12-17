@@ -22,6 +22,7 @@ tracker_bp = Blueprint("tracker", __name__, url_prefix="/tracker")
 
 MEAL_TYPES = (
     "Breakfast",
+    "Snacks",
     "Morning Snack",
     "Lunch",
     "Evening Snack",
@@ -38,6 +39,7 @@ UNITS = (
     ("tbsp", "Tablespoons"),
     ("tsp", "Teaspoons"),
     ("piece", "Pieces"),
+    ("plate", "Plate"),
     ("serving", "Servings"),
 )
 NUTRIENTS = (
@@ -715,7 +717,14 @@ def _daily_meal_score(meals, water_total):
     meal_types_logged = {
         meal["meal_name"]
         for meal in meals
-        if meal["meal_name"] in {"Breakfast", "Lunch", "Dinner", "Morning Snack", "Evening Snack"}
+        if meal["meal_name"] in {
+            "Breakfast",
+            "Snacks",
+            "Lunch",
+            "Dinner",
+            "Morning Snack",
+            "Evening Snack",
+        }
     }
     food_names = {item["food_name"].casefold() for item in items if item.get("food_name")}
     categories = {
@@ -805,6 +814,8 @@ def _validate_meal_form():
                calories_per_serving, protein_g, carbohydrates_g, fat_g,
                fiber_g, servings
         FROM recipes
+        WHERE recipe_name IS NOT NULL AND TRIM(recipe_name) <> ''
+        ORDER BY recipe_name
         """
     )
     recipes_by_id = {str(recipe["recipe_id"]): recipe for recipe in recipes}
@@ -889,8 +900,11 @@ def _validate_meal_form():
         if unit not in allowed_units:
             errors.append(f"Food item {index}: choose a valid measurement unit.")
             continue
-        if recipe_id is not None and unit != "serving":
-            errors.append(f"Food item {index}: recipes must be measured in servings.")
+        if recipe_id is not None and unit not in {"serving", "plate", "bowl", "piece", "cup"}:
+            errors.append(
+                f"Food item {index}: choose a recipe-compatible unit "
+                "(serving, plate, bowl, piece, or cup)."
+            )
             continue
         if amount > Decimal("1000000"):
             errors.append(f"Food item {index}: quantity is too large.")
@@ -1677,6 +1691,7 @@ def _render_tracker(form_values=None, selected_date=None):
                servings, nutrition_is_estimated, dietary_category, is_vegetarian,
                image_url, serving_suggestions
         FROM recipes
+        WHERE recipe_name IS NOT NULL AND TRIM(recipe_name) <> ''
         ORDER BY recipe_name
         """
     )
@@ -1976,13 +1991,22 @@ def _render_tracker(form_values=None, selected_date=None):
             "meal_date": selected_date.isoformat(),
             "meal_time": datetime.now().strftime("%H:%M"),
             "notes": "",
-            "items": [{"food_id": "", "quantity_value": "", "quantity_unit": "g"}],
+            "items": [{"food_id": "", "quantity_value": "", "quantity_unit": "serving"}],
         }
+
+    deduplicated_recipe_rows = []
+    seen_recipe_names = set()
+    for recipe in recipe_rows:
+        recipe_name_key = str(recipe.get("recipe_name") or "").strip().casefold()
+        if not recipe_name_key or recipe_name_key in seen_recipe_names:
+            continue
+        seen_recipe_names.add(recipe_name_key)
+        deduplicated_recipe_rows.append(recipe)
 
     return render_template(
         "citizen/tracker.html",
         foods=foods,
-        recipes=recipe_rows,
+        recipes=deduplicated_recipe_rows,
         catalog_categories=CATALOG_CATEGORIES,
         meal_types=MEAL_TYPES,
         units=UNITS,

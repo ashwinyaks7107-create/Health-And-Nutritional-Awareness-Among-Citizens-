@@ -2,31 +2,15 @@
 {% block title %}Smart Daily Nutrition Tracker – NutriCircle{% endblock %}
 {% macro food_item_row(item) %}
 <div class="tracker-food-item" data-meal-item>
-    <div class="tracker-food-row">
-        <label>Search foods
-            <input type="search" name="food_search" data-food-search list="tracker-food-options"
-                   value="{% if item.get('food_id') == 'custom' %}Custom Food{% elif item.get('food_id') %}{% for food in foods %}{% if item.get('food_id')|string == food.food_id|string %}{{ food.food_name }} · {{ food.category_name }}{% if food.calories_kcal is not none %} · {{ food.calories_kcal }} kcal{% endif %}{% endif %}{% endfor %}{% else %}{{ item.get('food_search', '') }}{% endif %}"
-                   placeholder="Type a food name">
+    <div class="tracker-food-row tracker-recipe-row">
+        <label>Food / Recipe Selection
+            <input type="search" name="food_search" data-food-search list="tracker-recipe-options"
+                   value="{% if item.get('food_id') %}{% for recipe in recipes %}{% if item.get('food_id')|string == 'recipe:' ~ recipe.recipe_id|string %}{{ recipe.recipe_name }}{% endif %}{% endfor %}{% else %}{{ item.get('food_search', '') }}{% endif %}"
+                   placeholder="Search or select a recipe" autocomplete="off">
         </label>
-        <label>Food item
+        <label class="tracker-hidden-select">Recipe
             <select name="food_id" data-food-select required>
-                <option value="">Choose a food</option>
-                {% for food in foods %}
-                <option value="{{ food.food_id }}"
-                    data-category="{{ food.category_name }}"
-                    data-nutrition-mode="food"
-                    data-food-serving-reference="{{ food.serving_reference or '' }}"
-                    data-calories="{{ food.calories_kcal if food.calories_kcal is not none else '' }}"
-                    data-protein="{{ food.protein_g if food.protein_g is not none else '' }}"
-                    data-carbohydrates="{{ food.carbohydrates_g if food.carbohydrates_g is not none else '' }}"
-                    data-fat="{{ food.fat_g if food.fat_g is not none else '' }}"
-                    data-fiber="{{ food.fiber_g if food.fiber_g is not none else '' }}"
-                    data-sugar="{{ food.sugar_g if food.sugar_g is not none else '' }}"
-                    data-quality="{{ food.data_quality or '' }}"
-                    {% if item.get('food_id')|string == food.food_id|string %}selected{% endif %}>
-                    {{ food.food_name }} · {{ food.category_name }}{% if food.calories_kcal is not none %} · {{ food.calories_kcal }} kcal{% endif %}
-                </option>
-                {% endfor %}
+                <option value="">Choose a recipe</option>
                 {% for recipe in recipes %}
                 <option value="recipe:{{ recipe.recipe_id }}"
                     data-category="{{ recipe.meal_category or recipe.category or 'Recipe' }}"
@@ -39,39 +23,37 @@
                     data-fiber="{{ recipe.fiber_g if recipe.fiber_g is not none else '' }}"
                     data-sugar=""
                     data-quality="{% if recipe.nutrition_is_estimated %}Approximate recipe database values{% else %}Recipe database values{% endif %}"
+                    data-image="{{ recipe.image_url or '' }}"
+                    data-dietary="{{ recipe.dietary_category or ('Vegetarian' if recipe.is_vegetarian else 'Non-vegetarian') }}"
+                    data-estimated="{{ 'true' if recipe.nutrition_is_estimated else 'false' }}"
                     {% if item.get('food_id') == 'recipe:' ~ recipe.recipe_id|string %}selected{% endif %}>
-                    {{ recipe.recipe_name }} · {{ recipe.meal_category or recipe.category or 'Recipe' }}{% if recipe.calories_per_serving is not none %} · {{ recipe.calories_per_serving }} kcal per serving{% endif %}
+                    {{ recipe.recipe_name }}
                 </option>
                 {% endfor %}
-                <option value="custom" {% if item.get('food_id') == 'custom' %}selected{% endif %}>Custom Food</option>
             </select>
         </label>
         <label>Quantity
             <input name="quantity_value" type="number" min="0.001" max="1000000" step="any"
-                   value="{{ item.get('quantity_value', '') }}" placeholder="e.g. 150" data-quantity-value>
+                   value="{{ item.get('quantity_value', '') }}" placeholder="e.g. 1" data-quantity-value>
         </label>
         <label>Measurement
             <select name="quantity_unit" data-quantity-unit>
                 {% for unit, label in units %}
+                {% if unit in ('serving', 'plate', 'bowl', 'piece', 'cup') %}
                 <option value="{{ unit }}" {% if item.get('quantity_unit', 'g') == unit %}selected{% endif %}>{{ label }}</option>
+                {% endif %}
                 {% endfor %}
             </select>
         </label>
-        <button class="text-button danger" type="button" data-remove-food aria-label="Remove food item">Remove</button>
     </div>
-    <div class="tracker-custom-food" data-custom-food hidden>
-        <label>Food name
-            <input type="text" name="custom_food_name" maxlength="255" value="{{ item.get('custom_food_name', '') }}" placeholder="Food name">
-        </label>
-        <label>Food category
-            <input type="text" name="custom_category" maxlength="150" value="{{ item.get('custom_category', '') }}" placeholder="e.g. Homemade meal">
-        </label>
-        <p class="muted">Custom foods are saved to this meal, but nutrition is unavailable until a matching database food is selected.</p>
-    </div>
+    <datalist id="tracker-recipe-options">
+        {% for recipe in recipes %}<option value="{{ recipe.recipe_name }}"></option>{% endfor %}
+    </datalist>
     <input type="hidden" name="legacy_quantity_reference" value="{{ item.get('legacy_quantity_reference', '') }}">
     <p class="tracker-reference" data-serving-reference></p>
     <p class="tracker-conversion-note" data-conversion-note aria-live="polite">Nutrition preview will appear when the food and quantity are supported.</p>
     <div class="tracker-item-nutrition" data-item-nutrition aria-live="polite"></div>
+    <div class="tracker-recipe-preview" data-recipe-preview aria-live="polite"></div>
 </div>
 {% endmacro %}
 {% block content %}
@@ -373,38 +355,6 @@
 <div class="section-heading">
     <div><p class="eyebrow">Your daily log</p><h2>Record a Meal</h2></div>
 </div>
-<div class="tracker-catalog" data-food-catalog
-         data-catalog-endpoint="{{ url_for('tracker.catalog') }}"
-         data-fallback-image="{{ url_for('static', filename='images/indian-meal.svg') }}">
-    <div class="section-heading">
-        <p class="eyebrow">Food and recipe selection</p>
-        <h3>Find a food or recipe</h3>
-        <p>Search foods, recipe names, and recipe ingredients. Nutrition and serving details use the stored database values.</p>
-    </div>
-    <div class="tracker-catalog-controls">
-        <label>Search foods, recipes, or ingredients
-            <input type="search" data-catalog-search placeholder="e.g. oats, lentils, or mango">
-        </label>
-        <label>Dietary classification
-            <select data-catalog-diet>
-                <option value="">All classifications</option>
-                <option value="Vegetarian">Vegetarian</option>
-                <option value="Vegan">Vegan</option>
-                <option value="Egg-based">Egg-based</option>
-                <option value="Non-vegetarian">Non-vegetarian</option>
-            </select>
-        </label>
-    </div>
-    <nav class="tracker-catalog-tabs" aria-label="Food category filters">
-        <button class="active" type="button" data-catalog-category="">All foods</button>
-        {% for category in catalog_categories %}
-        <button type="button" data-catalog-category="{{ category }}">{{ category }}</button>
-        {% endfor %}
-    </nav>
-    <p class="muted" data-catalog-status>Search or choose a category to see foods and recipes.</p>
-    <div class="tracker-catalog-grid" data-catalog-results></div>
-</div>
-
 <div class="tracker-record-layout" data-smart-tracker>
     <form class="form-card tracker-meal-form" method="post" action="{{ url_for('tracker.tracker') }}" data-meal-form data-prevent-double-submit>
         <div class="section-heading">
@@ -421,10 +371,6 @@
         <div class="tracker-form-pair">
             <label>Meal date<input type="date" name="meal_date" value="{{ form_values.get('meal_date', selected_date.isoformat()) }}" required></label>
             <label>Meal time<input type="time" name="meal_time" value="{{ form_values.get('meal_time', '') }}" required></label>
-        </div>
-        <div class="section-heading tracker-items-heading">
-            <div><h3>Food items</h3><p class="muted">Add each food separately with its own quantity and unit.</p></div>
-            <button class="button secondary small" type="button" data-add-food>Add Food Item</button>
         </div>
         <div class="tracker-food-list" data-food-list>
             {% for item in form_values['items'] %}{{ food_item_row(item) }}{% endfor %}
@@ -628,9 +574,5 @@
     </div>
 </section>
 
-<datalist id="tracker-food-options">
-    {% for food in foods %}<option value="{{ food.food_name }} · {{ food.category_name }}{% if food.calories_kcal is not none %} · {{ food.calories_kcal }} kcal{% endif %}"></option>{% endfor %}
-    <option value="Custom Food"></option>
-</datalist>
-<template data-food-item-template>{{ food_item_row({'food_id': '', 'quantity_value': '', 'quantity_unit': 'g', 'custom_food_name': '', 'custom_category': '', 'legacy_quantity_reference': ''}) }}</template>
+<template data-food-item-template>{{ food_item_row({'food_id': '', 'quantity_value': '', 'quantity_unit': 'serving', 'legacy_quantity_reference': ''}) }}</template>
 {% endblock %}
