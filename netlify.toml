@@ -1,0 +1,13 @@
+[build]
+  # The only part of this repository that can be built for Netlify is the
+  # Astro project in the "cd nutrition" folder (npm, see its package-lock.json).
+  base = "cd nutrition"
+  # Install from the lockfile first so the `astro` CLI is always available,
+  # even when the build runs without Netlify's automatic dependency install.
+  command = "npm ci && npm run build"
+  # Relative to the base directory: Astro writes the static site to dist/.
+  publish = "dist"
+
+[build.environment]
+  # Astro 7.5 requires Node.js >= 22.23.4.
+  NODE_VERSION = "22"
