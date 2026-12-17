@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, render_template
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=True)
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
 
 def create_app(test_config=None):
